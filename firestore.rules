@@ -1,0 +1,791 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Pillar 2: Validation Blueprints (synchronized with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyClass(data, userId, classId) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'name', 'academicYear', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == classId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && (!('academicYear' in data) || (data.academicYear is string && data.academicYear.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudySubject(data, userId, subjectId) {
+      return data.keys().hasAll(['id', 'userId', 'classId', 'name', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'classId', 'name', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == subjectId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.classId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyChapter(data, userId, chapterId) {
+      return data.keys().hasAll(['id', 'userId', 'classId', 'subjectId', 'name', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'classId', 'subjectId', 'name', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == chapterId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.classId)
+        && isValidId(data.subjectId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyDocument(data, userId, documentId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'chapterLabel', 'title', 'fileName', 'subject',
+          'fileSizeBytes', 'pageCount', 'extractedText', 'excerpt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'chapterLabel', 'title', 'fileName', 'subject',
+          'fileSizeBytes', 'pageCount', 'extractedText', 'excerpt', 'createdAt',
+          'updatedAt', 'materialType', 'classId', 'subjectId', 'chapterId',
+          'linkUrl', 'description', 'contentHash'
+        ])
+        && isValidId(data.id)
+        && data.id == documentId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.chapterLabel is string && data.chapterLabel.size() >= 1 && data.chapterLabel.size() <= 100
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.fileSizeBytes is int && data.fileSizeBytes > 0 && data.fileSizeBytes <= 10485760
+        && data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 5000
+        && data.extractedText is string && data.extractedText.size() >= 1 && data.extractedText.size() <= 500000
+        && data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 600
+        && (!('materialType' in data) || (data.materialType is string && data.materialType.size() >= 3 && data.materialType.size() <= 8 && data.materialType in ['pdf', 'note', 'link']))
+        && (
+          (!('classId' in data) && !('subjectId' in data) && !('chapterId' in data)) ||
+          ('classId' in data && 'subjectId' in data && 'chapterId' in data && isValidId(data.classId) && isValidId(data.subjectId) && isValidId(data.chapterId))
+        )
+        && (!('linkUrl' in data) || (data.linkUrl is string && data.linkUrl.size() >= 8 && data.linkUrl.size() <= 1000 && data.linkUrl.matches('^https?://.*')))
+        && (!('materialType' in data) || data.materialType != 'link' || 'linkUrl' in data)
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && (!('contentHash' in data) || (data.contentHash is string && data.contentHash.size() == 64 && data.contentHash.matches('^[a-f0-9]{64}$')))
+        && (!('updatedAt' in data) || data.updatedAt is timestamp)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDocumentMessage(data, userId, documentId, messageId) {
+      return data.keys().hasAll([
+          'id', 'documentId', 'userId', 'role', 'content', 'grounded', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'documentId', 'userId', 'role', 'content', 'grounded', 'citations', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == messageId
+        && isValidId(data.documentId)
+        && data.documentId == documentId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.role is string && data.role.size() >= 4 && data.role.size() <= 16 && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 12000
+        && data.grounded is bool
+        && (!('citations' in data) || (
+          data.citations is list &&
+          data.citations.size() <= 5 &&
+          (data.citations.size() == 0 || (
+            data.citations[0] is map &&
+            data.citations[0].page is int &&
+            data.citations[0].page >= 1 &&
+            data.citations[0].excerpt is string &&
+            data.citations[0].excerpt.size() <= 400
+          ))
+        ))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data, userId, attemptId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'documentId', 'documentTitle', 'subject',
+          'totalQuestions', 'correctAnswers', 'scorePercent',
+          'weakTopics', 'questions', 'selectedAnswers', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'documentId', 'documentTitle', 'subject',
+          'totalQuestions', 'correctAnswers', 'scorePercent',
+          'weakTopics', 'questions', 'selectedAnswers', 'difficulty', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == attemptId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.documentId)
+        && data.documentTitle is string && data.documentTitle.size() >= 1 && data.documentTitle.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 15
+        && data.correctAnswers is int && data.correctAnswers >= 0 && data.correctAnswers <= data.totalQuestions
+        && data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100
+        && data.weakTopics is list && data.weakTopics.size() <= 15
+        && (data.weakTopics.size() == 0 || (data.weakTopics[0] is string && data.weakTopics[0].size() <= 120))
+        && data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 15
+        && data.questions.size() == data.totalQuestions
+        && data.questions[0] is map
+        && data.selectedAnswers is list && data.selectedAnswers.size() == data.totalQuestions
+        && data.selectedAnswers[0] is int
+        && (!('difficulty' in data) || (data.difficulty is string && data.difficulty.size() >= 4 && data.difficulty.size() <= 6 && data.difficulty in ['easy', 'medium', 'hard']))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSamplePaper(data, userId, paperId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'title', 'subject', 'totalMarks', 'durationMinutes',
+          'chapterIds', 'chapterTitles', 'generalInstructions',
+          'mcqs', 'fillInTheBlanks', 'veryShortQuestions', 'longQuestions', 'caseStudies',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'title', 'subject', 'description', 'totalMarks', 'durationMinutes',
+          'chapterIds', 'chapterTitles', 'generalInstructions',
+          'mcqs', 'fillInTheBlanks', 'veryShortQuestions', 'longQuestions', 'caseStudies',
+          'unseenPassages', 'pictureCompositions', 'markingGuide',
+          'difficulty', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == paperId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1500))
+        && data.totalMarks is int && data.totalMarks >= 1 && data.totalMarks <= 150
+        && data.durationMinutes is int && data.durationMinutes >= 15 && data.durationMinutes <= 240
+        && data.chapterIds is list && data.chapterIds.size() <= 15
+        && (data.chapterIds.size() == 0 || isValidId(data.chapterIds[0]))
+        && data.chapterTitles is list && data.chapterTitles.size() >= 1 && data.chapterTitles.size() <= 15
+        && data.chapterTitles[0] is string && data.chapterTitles[0].size() <= 160
+        && data.generalInstructions is list && data.generalInstructions.size() >= 1 && data.generalInstructions.size() <= 10
+        && data.generalInstructions[0] is string && data.generalInstructions[0].size() <= 240
+        && data.mcqs is list && data.mcqs.size() <= 35 && (data.mcqs.size() == 0 || data.mcqs[0] is map)
+        && data.fillInTheBlanks is list && data.fillInTheBlanks.size() <= 25 && (data.fillInTheBlanks.size() == 0 || data.fillInTheBlanks[0] is map)
+        && data.veryShortQuestions is list && data.veryShortQuestions.size() <= 25 && (data.veryShortQuestions.size() == 0 || data.veryShortQuestions[0] is map)
+        && data.longQuestions is list && data.longQuestions.size() <= 15 && (data.longQuestions.size() == 0 || data.longQuestions[0] is map)
+        && data.caseStudies is list && data.caseStudies.size() <= 5 && (data.caseStudies.size() == 0 || data.caseStudies[0] is map)
+        && (!('unseenPassages' in data) || (data.unseenPassages is list && data.unseenPassages.size() <= 3 && (data.unseenPassages.size() == 0 || data.unseenPassages[0] is map)))
+        && (!('pictureCompositions' in data) || (data.pictureCompositions is list && data.pictureCompositions.size() <= 2 && (data.pictureCompositions.size() == 0 || data.pictureCompositions[0] is map)))
+        && (!('markingGuide' in data) || (data.markingGuide is list && data.markingGuide.size() <= 120 && (data.markingGuide.size() == 0 || data.markingGuide[0] is map)))
+        && (
+          data.mcqs.size() > 0 ||
+          data.fillInTheBlanks.size() > 0 ||
+          data.veryShortQuestions.size() > 0 ||
+          data.longQuestions.size() > 0 ||
+          data.caseStudies.size() > 0 ||
+          ('unseenPassages' in data && data.unseenPassages.size() > 0) ||
+          ('pictureCompositions' in data && data.pictureCompositions.size() > 0)
+        )
+        && (!('difficulty' in data) || (data.difficulty is string && data.difficulty.size() >= 4 && data.difficulty.size() <= 6 && data.difficulty in ['easy', 'medium', 'hard']))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSamplePaperAttempt(data, userId, attemptId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'paperId', 'paperTitle', 'subject',
+          'earnedMarks', 'totalMarks', 'scorePercent', 'isEstimatedAiFeedback',
+          'summaryFeedback', 'weakTopics', 'questionResults', 'chapterIds', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'paperId', 'paperTitle', 'subject',
+          'earnedMarks', 'totalMarks', 'scorePercent', 'isEstimatedAiFeedback',
+          'summaryFeedback', 'weakTopics', 'questionResults', 'chapterIds', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == attemptId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.paperId)
+        && data.paperTitle is string && data.paperTitle.size() >= 1 && data.paperTitle.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && (data.earnedMarks is int || data.earnedMarks is float) && data.earnedMarks >= 0 && data.earnedMarks <= data.totalMarks
+        && data.totalMarks is int && data.totalMarks >= 1 && data.totalMarks <= 150
+        && data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100
+        && data.isEstimatedAiFeedback is bool
+        && data.summaryFeedback is string && data.summaryFeedback.size() >= 1 && data.summaryFeedback.size() <= 1000
+        && data.weakTopics is list && data.weakTopics.size() <= 15
+        && (data.weakTopics.size() == 0 || (data.weakTopics[0] is string && data.weakTopics[0].size() <= 120))
+        && data.questionResults is list && data.questionResults.size() >= 1 && data.questionResults.size() <= 120 && data.questionResults[0] is map
+        && data.chapterIds is list && data.chapterIds.size() <= 15
+        && (data.chapterIds.size() == 0 || isValidId(data.chapterIds[0]))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFlashcardDeck(data, userId, deckId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'documentId', 'documentTitle', 'subject', 'cards', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'documentId', 'documentTitle', 'subject', 'cards', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == deckId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.documentId)
+        && data.documentTitle is string && data.documentTitle.size() >= 1 && data.documentTitle.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.cards is list && data.cards.size() >= 1 && data.cards.size() <= 25 && data.cards[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMindMap(data, userId, mindMapId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'documentId', 'documentTitle', 'subject',
+          'rootTitle', 'rootSummary', 'branches', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'documentId', 'documentTitle', 'subject',
+          'rootTitle', 'rootSummary', 'detailLevel', 'branches', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == mindMapId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.documentId)
+        && data.documentTitle is string && data.documentTitle.size() >= 1 && data.documentTitle.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.rootTitle is string && data.rootTitle.size() >= 1 && data.rootTitle.size() <= 160
+        && data.rootSummary is string && data.rootSummary.size() >= 1 && data.rootSummary.size() <= 900
+        && (!('detailLevel' in data) || (data.detailLevel is string && data.detailLevel.size() == 8 && data.detailLevel in ['overview', 'detailed']))
+        && data.branches is list && data.branches.size() >= 1 && data.branches.size() <= 10 && data.branches[0] is map
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExamPlan(data, userId, planId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'title', 'course', 'documentIds', 'examDate',
+          'studyDays', 'dailyMinutes', 'priorityTopics', 'sessions',
+          'lastAdaptedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'title', 'course', 'documentIds', 'examDate', 'subjectExams',
+          'studyDays', 'dailyMinutes', 'priorityTopics', 'sessions',
+          'lastAdaptedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == planId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.course is string && data.course.size() >= 1 && data.course.size() <= 80
+        && data.documentIds is list && data.documentIds.size() <= 20
+        && (data.documentIds.size() == 0 || isValidId(data.documentIds[0]))
+        && data.examDate is string && data.examDate.size() == 10 && data.examDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && (!('subjectExams' in data) || (
+          data.subjectExams is list &&
+          data.subjectExams.size() <= 15 &&
+          (data.subjectExams.size() == 0 || data.subjectExams[0] is map)
+        ))
+        && data.studyDays is list && data.studyDays.size() >= 1 && data.studyDays.size() <= 7
+        && data.studyDays[0] is int && data.studyDays[0] >= 0 && data.studyDays[0] <= 6
+        && data.dailyMinutes is int && data.dailyMinutes >= 15 && data.dailyMinutes <= 360
+        && data.priorityTopics is list && data.priorityTopics.size() <= 20
+        && (data.priorityTopics.size() == 0 || (data.priorityTopics[0] is string && data.priorityTopics[0].size() <= 120))
+        && data.sessions is list && data.sessions.size() <= 180
+        && (data.sessions.size() == 0 || data.sessions[0] is map)
+        && data.lastAdaptedAt is string && data.lastAdaptedAt.size() >= 10 && data.lastAdaptedAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSamplePaperPreferences(data, userId, prefId) {
+      return data.keys().hasAll(['id', 'userId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'userId', 'includeDiagrams', 'preferredDifficulty',
+          'questionMix', 'includeCaseStudies', 'skippedQuestions',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == prefId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && (!('includeDiagrams' in data) || data.includeDiagrams is bool)
+        && (!('preferredDifficulty' in data) || (
+          data.preferredDifficulty is string &&
+          data.preferredDifficulty.size() >= 4 &&
+          data.preferredDifficulty.size() <= 6 &&
+          data.preferredDifficulty in ['easy', 'medium', 'hard']
+        ))
+        && (!('questionMix' in data) || (
+          data.questionMix is string &&
+          data.questionMix.size() >= 5 &&
+          data.questionMix.size() <= 20 &&
+          data.questionMix in ['mixed', 'mcq-focused', 'written-focused']
+        ))
+        && (!('includeCaseStudies' in data) || data.includeCaseStudies is bool)
+        && (!('skippedQuestions' in data) || (
+          data.skippedQuestions is list &&
+          data.skippedQuestions.size() <= 4 &&
+          (data.skippedQuestions.size() == 0 || (data.skippedQuestions[0] is string && data.skippedQuestions[0].size() <= 24))
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChapterNote(data, userId, noteId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'documentId', 'documentTitle', 'subject',
+          'chapterLabel', 'title', 'content', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'documentId', 'documentTitle', 'subject',
+          'chapterLabel', 'classId', 'subjectId', 'chapterId',
+          'title', 'content', 'aiFormat', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == noteId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.documentId)
+        && data.documentTitle is string && data.documentTitle.size() >= 1 && data.documentTitle.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.chapterLabel is string && data.chapterLabel.size() >= 1 && data.chapterLabel.size() <= 100
+        && (
+          (!('classId' in data) && !('subjectId' in data) && !('chapterId' in data)) ||
+          ('classId' in data && 'subjectId' in data && 'chapterId' in data && isValidId(data.classId) && isValidId(data.subjectId) && isValidId(data.chapterId))
+        )
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.content is string && data.content.size() <= 100000
+        && (!('aiFormat' in data) || (data.aiFormat is string && data.aiFormat.size() >= 4 && data.aiFormat.size() <= 24 && data.aiFormat in ['quick-revision', 'detailed', 'key-terms', 'exam-prep']))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Private User Profile (Pillar 6: PII Isolation)
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && (resource == null || existing().uid == request.auth.uid);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidUserProfile(incoming(), userId)
+        && (
+          // Action: Update display name
+          isOwner(userId)
+          && isValidId(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+          && incoming().uid == existing().uid
+          && incoming().email == existing().email
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+        );
+      allow delete: if false;
+
+      // Study Classes hierarchy subcollection
+      match /studyClasses/{classId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(classId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(classId)
+          && isValidStudyClass(incoming(), userId, classId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedUser()
+          && isValidStudyClass(incoming(), userId, classId)
+          && (
+            isOwner(userId)
+            && isValidId(classId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'academicYear', 'updatedAt'])
+            && incoming().id == existing().id
+            && incoming().userId == existing().userId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+          );
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(classId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // Study Subjects hierarchy subcollection
+      match /studySubjects/{subjectId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(subjectId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(subjectId)
+          && isValidStudySubject(incoming(), userId, subjectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/studyClasses/$(incoming().classId));
+        allow update: if isVerifiedUser()
+          && isValidStudySubject(incoming(), userId, subjectId)
+          && (
+            isOwner(userId)
+            && isValidId(subjectId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'classId', 'updatedAt'])
+            && incoming().id == existing().id
+            && incoming().userId == existing().userId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/studyClasses/$(incoming().classId))
+          );
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(subjectId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // Study Chapters hierarchy subcollection
+      match /studyChapters/{chapterId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(chapterId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(chapterId)
+          && isValidStudyChapter(incoming(), userId, chapterId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/studySubjects/$(incoming().subjectId));
+        allow update: if isVerifiedUser()
+          && isValidStudyChapter(incoming(), userId, chapterId)
+          && (
+            isOwner(userId)
+            && isValidId(chapterId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'classId', 'subjectId', 'updatedAt'])
+            && incoming().id == existing().id
+            && incoming().userId == existing().userId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/studySubjects/$(incoming().subjectId))
+          );
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(chapterId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // Study Documents subcollection (PDFs, Written Notes, Reference Links)
+      match /documents/{documentId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(documentId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(documentId)
+          && isValidStudyDocument(incoming(), userId, documentId)
+          && incoming().createdAt == request.time
+          && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (!('chapterId' in incoming()) || exists(/databases/$(database)/documents/users/$(userId)/studyChapters/$(incoming().chapterId)));
+        allow update: if isVerifiedUser()
+          && isValidStudyDocument(incoming(), userId, documentId)
+          && (
+            isOwner(userId)
+            && isValidId(documentId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'chapterLabel', 'subject', 'extractedText', 'excerpt',
+              'classId', 'subjectId', 'chapterId', 'linkUrl', 'description', 'updatedAt'
+            ])
+            && incoming().id == existing().id
+            && incoming().userId == existing().userId
+            && incoming().fileName == existing().fileName
+            && incoming().createdAt == existing().createdAt
+            && (('materialType' in incoming()) == ('materialType' in existing()))
+            && (!('materialType' in incoming()) || incoming().materialType == existing().materialType)
+            && (!('materialType' in incoming()) || incoming().materialType != 'pdf' || incoming().extractedText == existing().extractedText)
+            && (('materialType' in incoming()) || incoming().extractedText == existing().extractedText)
+            && incoming().updatedAt == request.time
+            && (!('chapterId' in incoming()) || existsAfter(/databases/$(database)/documents/users/$(userId)/studyChapters/$(incoming().chapterId)))
+          );
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(documentId)
+          && existing().userId == request.auth.uid;
+
+        // Grounded AI Q&A Messages subcollection
+        match /messages/{messageId} {
+          allow get: if isVerifiedUser()
+            && isOwner(userId)
+            && isValidId(documentId)
+            && isValidId(messageId)
+            && (resource == null || existing().userId == request.auth.uid);
+          allow list: if isVerifiedUser()
+            && isOwner(userId)
+            && resource.data.userId == request.auth.uid
+            && resource.data.documentId == documentId;
+          allow create: if isVerifiedUser()
+            && isOwner(userId)
+            && isValidId(documentId)
+            && isValidId(messageId)
+            && isValidDocumentMessage(incoming(), userId, documentId, messageId)
+            && incoming().createdAt == request.time
+            && get(/databases/$(database)/documents/users/$(userId)/documents/$(documentId)).data.userId == request.auth.uid;
+          allow update: if false;
+          allow delete: if isVerifiedUser()
+            && isOwner(userId)
+            && isValidId(documentId)
+            && isValidId(messageId)
+            && existing().userId == request.auth.uid;
+        }
+      }
+
+      // Quiz Attempts subcollection
+      match /quizAttempts/{attemptId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(attemptId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(attemptId)
+          && isValidQuizAttempt(incoming(), userId, attemptId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/documents/$(incoming().documentId));
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(attemptId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // Sample Papers subcollection
+      match /samplePapers/{paperId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(paperId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(paperId)
+          && isValidSamplePaper(incoming(), userId, paperId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(paperId)
+          && isValidSamplePaper(incoming(), userId, paperId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['pictureCompositions'])
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt;
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(paperId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // Checked Sample Paper Attempts subcollection (no uploaded photos saved)
+      match /samplePaperAttempts/{attemptId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(attemptId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(attemptId)
+          && isValidSamplePaperAttempt(incoming(), userId, attemptId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(attemptId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // Flashcard Decks subcollection
+      match /flashcardDecks/{deckId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(deckId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(deckId)
+          && isValidFlashcardDeck(incoming(), userId, deckId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/documents/$(incoming().documentId));
+        allow update: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(deckId)
+          && isValidFlashcardDeck(incoming(), userId, deckId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['cards', 'updatedAt'])
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().documentId == existing().documentId
+          && incoming().documentTitle == existing().documentTitle
+          && incoming().subject == existing().subject
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(deckId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // Mind Maps subcollection
+      match /mindMaps/{mindMapId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(mindMapId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(mindMapId)
+          && isValidMindMap(incoming(), userId, mindMapId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/documents/$(incoming().documentId));
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(mindMapId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // Exam Plans subcollection
+      match /examPlans/{planId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(planId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(planId)
+          && isValidExamPlan(incoming(), userId, planId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(planId)
+          && isValidExamPlan(incoming(), userId, planId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'course', 'documentIds', 'examDate', 'subjectExams', 'studyDays',
+            'dailyMinutes', 'priorityTopics', 'sessions', 'lastAdaptedAt', 'updatedAt'
+          ])
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(planId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // User Preferences subcollection (e.g., Sample Paper default options)
+      match /preferences/{prefId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(prefId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(prefId)
+          && isValidSamplePaperPreferences(incoming(), userId, prefId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(prefId)
+          && isValidSamplePaperPreferences(incoming(), userId, prefId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'includeDiagrams', 'preferredDifficulty', 'questionMix',
+            'includeCaseStudies', 'skippedQuestions', 'updatedAt'
+          ])
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(prefId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // Chapter Notes subcollection
+      match /chapterNotes/{noteId} {
+        allow get: if isVerifiedUser() && isOwner(userId) && isValidId(noteId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedUser() && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(noteId)
+          && isValidChapterNote(incoming(), userId, noteId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/documents/$(incoming().documentId))
+          && (!('chapterId' in incoming()) || exists(/databases/$(database)/documents/users/$(userId)/studyChapters/$(incoming().chapterId)));
+        allow update: if isVerifiedUser()
+          && isValidChapterNote(incoming(), userId, noteId)
+          && (
+            isOwner(userId)
+            && isValidId(noteId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'content', 'aiFormat', 'classId', 'subjectId', 'chapterId', 'subject', 'chapterLabel', 'updatedAt'
+            ])
+            && incoming().id == existing().id
+            && incoming().userId == existing().userId
+            && incoming().documentId == existing().documentId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (!('chapterId' in incoming()) || exists(/databases/$(database)/documents/users/$(userId)/studyChapters/$(incoming().chapterId)))
+          );
+        allow delete: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(noteId)
+          && existing().userId == request.auth.uid;
+      }
+    }
+  }
+}

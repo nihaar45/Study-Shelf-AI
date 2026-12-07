@@ -1,0 +1,6 @@
+{
+  "name": "Study Shelf AI",
+  "description": "Organize study materials by class and chapter, find learning resources, create revision tools, generate sample papers, and plan for exams.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

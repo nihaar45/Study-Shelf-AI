@@ -1,0 +1,1145 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated student profile record stored at /users/{userId}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Student display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified student email address (PII).",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the student profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": ["uid", "name", "email", "createdAt", "updatedAt"]
+    },
+    "StudyDocument": {
+      "title": "StudyDocument",
+      "description": "Uploaded study PDF metadata and extracted chapter text owned by a single student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique document ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterLabel": {
+          "type": "string",
+          "description": "Chapter or unit label for the uploaded PDF.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the study source.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original PDF filename.",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "subject": {
+          "type": "string",
+          "description": "Academic subject category.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "PDF file size in bytes (1..10485760)."
+        },
+        "pageCount": {
+          "type": "integer",
+          "description": "Extracted PDF page count (1..5000)."
+        },
+        "extractedText": {
+          "type": "string",
+          "description": "Extracted text content bounded safely below the 1 MiB Firestore document cap.",
+          "minLength": 1,
+          "maxLength": 500000
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "Short preview snippet of the extracted text.",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the study material was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when the material was moved or edited."
+        },
+        "materialType": {
+          "type": "string",
+          "enum": ["pdf", "note", "link"],
+          "description": "Material format: pdf, written note, or external reference link.",
+          "minLength": 3,
+          "maxLength": 8
+        },
+        "classId": {
+          "type": "string",
+          "description": "Optional StudyClass ID containing this material.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "description": "Optional StudySubject ID containing this material.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "description": "Optional StudyChapter ID containing this material.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "linkUrl": {
+          "type": "string",
+          "description": "HTTP/HTTPS URL for reference link materials.",
+          "minLength": 8,
+          "maxLength": 1000
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional description for reference links or notes.",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "contentHash": {
+          "type": "string",
+          "description": "Optional lowercase SHA-256 hex digest of normalized extracted text for duplicate detection.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "chapterLabel",
+        "title",
+        "fileName",
+        "subject",
+        "fileSizeBytes",
+        "pageCount",
+        "extractedText",
+        "excerpt",
+        "createdAt"
+      ]
+    },
+    "DocumentMessage": {
+      "title": "DocumentMessage",
+      "description": "Grounded Q&A message exchanged in the AI PDF Assistant for a specific StudyDocument.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique message ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "description": "Parent StudyDocument ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Message author role.",
+          "minLength": 4,
+          "maxLength": 16
+        },
+        "content": {
+          "type": "string",
+          "description": "Question or grounded AI answer text.",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "grounded": {
+          "type": "boolean",
+          "description": "Whether the response was directly grounded in the uploaded PDF."
+        },
+        "citations": {
+          "type": "array",
+          "description": "Bounded list of verified page numbers and supporting excerpts from the uploaded PDF (0..5)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was stored."
+        }
+      },
+      "required": [
+        "id",
+        "documentId",
+        "userId",
+        "role",
+        "content",
+        "grounded",
+        "createdAt"
+      ]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Completed MCQ quiz attempt with score, weak topics, and per-question review.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique quiz attempt ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "description": "Associated StudyDocument ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentTitle": {
+          "type": "string",
+          "description": "Title of the study document at submission time.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject of the quizzed study document.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total MCQ questions in the quiz (1..15)."
+        },
+        "correctAnswers": {
+          "type": "integer",
+          "description": "Number of correctly answered questions."
+        },
+        "scorePercent": {
+          "type": "integer",
+          "description": "Rounded percentage score (0..100)."
+        },
+        "weakTopics": {
+          "type": "array",
+          "description": "Bounded list of missed topic labels (max 15)."
+        },
+        "questions": {
+          "type": "array",
+          "description": "Bounded list of generated QuizQuestion objects (1..15)."
+        },
+        "selectedAnswers": {
+          "type": "array",
+          "description": "Bounded list of chosen option indices (1..15)."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"],
+          "description": "Requested difficulty mode for generated MCQs.",
+          "minLength": 4,
+          "maxLength": 6
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the quiz attempt was recorded."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "documentId",
+        "documentTitle",
+        "subject",
+        "totalQuestions",
+        "correctAnswers",
+        "scorePercent",
+        "weakTopics",
+        "questions",
+        "selectedAnswers",
+        "createdAt"
+      ]
+    },
+    "SamplePaper": {
+      "title": "SamplePaper",
+      "description": "Multi-chapter or description-driven generated exam sample paper owned by a single student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique sample paper ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Exam paper title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject or multi-subject exam label.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional student prompt describing custom test topics, formats, and special sections.",
+          "minLength": 0,
+          "maxLength": 1500
+        },
+        "totalMarks": {
+          "type": "integer",
+          "description": "Total maximum marks of the sample paper (1..150)."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Recommended exam duration in minutes (15..240)."
+        },
+        "chapterIds": {
+          "type": "array",
+          "description": "Bounded list of selected StudyDocument IDs (0..15)."
+        },
+        "chapterTitles": {
+          "type": "array",
+          "description": "Bounded list of selected chapter titles or custom scope labels (1..15)."
+        },
+        "generalInstructions": {
+          "type": "array",
+          "description": "Bounded list of general exam instructions (1..10)."
+        },
+        "mcqs": {
+          "type": "array",
+          "description": "Multiple-choice questions (0..35)."
+        },
+        "fillInTheBlanks": {
+          "type": "array",
+          "description": "Fill-in-the-blank questions (0..25)."
+        },
+        "veryShortQuestions": {
+          "type": "array",
+          "description": "Very short answer questions (0..25)."
+        },
+        "longQuestions": {
+          "type": "array",
+          "description": "Long answer questions (0..15)."
+        },
+        "caseStudies": {
+          "type": "array",
+          "description": "Case study passages with sub-questions (0..5)."
+        },
+        "unseenPassages": {
+          "type": "array",
+          "description": "Reading comprehension unseen passages with sub-questions (0..3)."
+        },
+        "pictureCompositions": {
+          "type": "array",
+          "description": "Picture composition prompts with web image references (0..2)."
+        },
+        "markingGuide": {
+          "type": "array",
+          "description": "Paper-linked answer key and rubric steps summing to totalMarks (0..120)."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"],
+          "description": "Requested difficulty mode for the sample paper.",
+          "minLength": 4,
+          "maxLength": 6
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the sample paper was saved."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "title",
+        "subject",
+        "totalMarks",
+        "durationMinutes",
+        "chapterIds",
+        "chapterTitles",
+        "generalInstructions",
+        "mcqs",
+        "fillInTheBlanks",
+        "veryShortQuestions",
+        "longQuestions",
+        "caseStudies",
+        "createdAt"
+      ]
+    },
+    "FlashcardDeck": {
+      "title": "FlashcardDeck",
+      "description": "Interactive flashcard deck of key terms and definitions extracted from a StudyDocument.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique flashcard deck ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "description": "Parent StudyDocument ID from which flashcards were extracted.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentTitle": {
+          "type": "string",
+          "description": "Title of the study document.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject of the study document.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "cards": {
+          "type": "array",
+          "description": "Bounded list of extracted FlashcardItem entries (1..25)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the flashcard deck was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last mastery or deck update."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "documentId",
+        "documentTitle",
+        "subject",
+        "cards",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MindMap": {
+      "title": "MindMap",
+      "description": "Hierarchical concept mind map extracted from a StudyDocument and owned by a single student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique mind map ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "description": "Parent StudyDocument ID from which the mind map was generated.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentTitle": {
+          "type": "string",
+          "description": "Title of the study document.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "description": "Academic subject of the study document.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "rootTitle": {
+          "type": "string",
+          "description": "Central topic title of the mind map.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "rootSummary": {
+          "type": "string",
+          "description": "Concise overview summary of the central topic.",
+          "minLength": 1,
+          "maxLength": 900
+        },
+        "detailLevel": {
+          "type": "string",
+          "enum": ["overview", "detailed"],
+          "description": "Depth mode used when generating the mind map.",
+          "minLength": 8,
+          "maxLength": 8
+        },
+        "branches": {
+          "type": "array",
+          "description": "Bounded list of primary concept branches and nested subtopics (1..10)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the mind map was created."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "documentId",
+        "documentTitle",
+        "subject",
+        "rootTitle",
+        "rootSummary",
+        "branches",
+        "createdAt"
+      ]
+    },
+    "ExamPlan": {
+      "title": "ExamPlan",
+      "description": "Adaptive exam study plan with daily scheduled sessions owned by a single student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique exam plan ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the exam plan.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "course": {
+          "type": "string",
+          "description": "Course or subject name for the exam.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "documentIds": {
+          "type": "array",
+          "description": "Bounded list of StudyDocument IDs included in the plan (0..20, optional when syllabus or manual topics are provided)."
+        },
+        "examDate": {
+          "type": "string",
+          "description": "Target exam date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "subjectExams": {
+          "type": "array",
+          "description": "Optional bounded list of per-subject exam date entries (0..15)."
+        },
+        "studyDays": {
+          "type": "array",
+          "description": "Selected study days of the week as integers 0..6 (1..7)."
+        },
+        "dailyMinutes": {
+          "type": "integer",
+          "description": "Available daily study budget in minutes (15..360)."
+        },
+        "priorityTopics": {
+          "type": "array",
+          "description": "Optional student-flagged priority topics (0..20)."
+        },
+        "sessions": {
+          "type": "array",
+          "description": "Scheduled daily study sessions (0..180)."
+        },
+        "lastAdaptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp of the most recent adaptive schedule update.",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the exam plan was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the exam plan was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "title",
+        "course",
+        "documentIds",
+        "examDate",
+        "studyDays",
+        "dailyMinutes",
+        "priorityTopics",
+        "sessions",
+        "lastAdaptedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyClass": {
+      "title": "StudyClass",
+      "description": "Top-level student-defined class or grade folder owned by a single student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique class ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Student-defined class name (e.g., Class 8, Grade 11).",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "academicYear": {
+          "type": "string",
+          "description": "Optional academic year label (e.g., 2026-27).",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the class was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the class was last updated."
+        }
+      },
+      "required": ["id", "userId", "name", "createdAt", "updatedAt"]
+    },
+    "StudySubject": {
+      "title": "StudySubject",
+      "description": "Subject folder nested under a StudyClass owned by a single student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique subject ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classId": {
+          "type": "string",
+          "description": "Parent StudyClass ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Student-defined subject name (e.g., SST, Physics).",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the subject was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the subject was last updated."
+        }
+      },
+      "required": ["id", "userId", "classId", "name", "createdAt", "updatedAt"]
+    },
+    "StudyChapter": {
+      "title": "StudyChapter",
+      "description": "Chapter folder nested under a StudySubject owned by a single student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique chapter ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classId": {
+          "type": "string",
+          "description": "Ancestor StudyClass ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "description": "Parent StudySubject ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Student-defined chapter name (e.g., Chapter 8).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chapter was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chapter was last updated."
+        }
+      },
+      "required": ["id", "userId", "classId", "subjectId", "name", "createdAt", "updatedAt"]
+    },
+    "ChapterNote": {
+      "title": "ChapterNote",
+      "description": "Structured student chapter note linked to a StudyDocument and optional folder hierarchy.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique chapter note ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "description": "Parent StudyDocument ID this note is linked to.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentTitle": {
+          "type": "string",
+          "description": "Title of the linked study document.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "description": "Academic subject name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "chapterLabel": {
+          "type": "string",
+          "description": "Chapter or unit label for the linked study document.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "classId": {
+          "type": "string",
+          "description": "Optional StudyClass folder ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "description": "Optional StudySubject folder ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "description": "Optional StudyChapter folder ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Note title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "content": {
+          "type": "string",
+          "description": "Markdown note body content.",
+          "minLength": 0,
+          "maxLength": 100000
+        },
+        "aiFormat": {
+          "type": "string",
+          "enum": ["quick-revision", "detailed", "key-terms", "exam-prep"],
+          "description": "Optional AI draft template format used when creating or appending to this note.",
+          "minLength": 4,
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chapter note was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chapter note was last saved."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "documentId",
+        "documentTitle",
+        "subject",
+        "chapterLabel",
+        "title",
+        "content",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SamplePaperAttempt": {
+      "title": "SamplePaperAttempt",
+      "description": "Checked handwritten sample paper feedback and estimated score owned by a single student (no photos stored).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique sample paper attempt ID matching the Firestore document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paperId": {
+          "type": "string",
+          "description": "Linked SamplePaper ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paperTitle": {
+          "type": "string",
+          "description": "Title of the checked sample paper.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject label of the checked sample paper.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "earnedMarks": {
+          "type": "number",
+          "description": "Total estimated marks earned across the paper (0..150)."
+        },
+        "totalMarks": {
+          "type": "integer",
+          "description": "Maximum marks of the sample paper (1..150)."
+        },
+        "scorePercent": {
+          "type": "integer",
+          "description": "Rounded estimated percentage score (0..100)."
+        },
+        "isEstimatedAiFeedback": {
+          "type": "boolean",
+          "description": "Explicit marker indicating the score is AI feedback rather than an official grade."
+        },
+        "summaryFeedback": {
+          "type": "string",
+          "description": "Concise overall feedback summary.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "weakTopics": {
+          "type": "array",
+          "description": "Bounded list of chapter/topic labels needing review (0..15)."
+        },
+        "questionResults": {
+          "type": "array",
+          "description": "Bounded list of per-question feedback results (1..120)."
+        },
+        "chapterIds": {
+          "type": "array",
+          "description": "Bounded list of linked StudyDocument IDs (0..15)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the checked paper feedback was saved."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "paperId",
+        "paperTitle",
+        "subject",
+        "earnedMarks",
+        "totalMarks",
+        "scorePercent",
+        "isEstimatedAiFeedback",
+        "summaryFeedback",
+        "weakTopics",
+        "questionResults",
+        "chapterIds",
+        "createdAt"
+      ]
+    },
+    "SamplePaperPreferences": {
+      "title": "SamplePaperPreferences",
+      "description": "Saved default sample paper generation options owned by a single student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Preference document ID (e.g., samplePaper).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "includeDiagrams": {
+          "type": "boolean",
+          "description": "Whether diagram, map, or graph questions are included by default."
+        },
+        "preferredDifficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"],
+          "description": "Default difficulty level."
+        },
+        "questionMix": {
+          "type": "string",
+          "enum": ["mixed", "mcq-focused", "written-focused"],
+          "description": "Default question mix."
+        },
+        "includeCaseStudies": {
+          "type": "boolean",
+          "description": "Whether application/case-study questions are included by default."
+        },
+        "skippedQuestions": {
+          "type": "array",
+          "description": "Bounded list of setup question keys the user asked to skip (0..4)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when preferences were created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when preferences were last updated."
+        }
+      },
+      "required": ["id", "userId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile documents containing user PII isolated by owner UID."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/SamplePaperPreferences" },
+      "description": "Saved student preferences (such as default Sample Paper setup choices) scoped to {userId}."
+    },
+    "/users/{userId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/StudyDocument" },
+      "description": "Private uploaded chapter PDFs, written notes, and reference links belonging to {userId}."
+    },
+    "/users/{userId}/documents/{documentId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DocumentMessage" },
+      "description": "Grounded AI PDF Assistant Q&A messages scoped to a specific document and owner."
+    },
+    "/users/{userId}/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Completed MCQ quiz attempts and analytics records scoped to {userId}."
+    },
+    "/users/{userId}/samplePapers/{paperId}": {
+      "schema": { "$ref": "#/entities/SamplePaper" },
+      "description": "Saved multi-chapter generated sample papers scoped to {userId}."
+    },
+    "/users/{userId}/samplePaperAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/SamplePaperAttempt" },
+      "description": "Checked handwritten sample paper feedback and estimated scores scoped to {userId} (no uploaded photos saved)."
+    },
+    "/users/{userId}/flashcardDecks/{deckId}": {
+      "schema": { "$ref": "#/entities/FlashcardDeck" },
+      "description": "Interactive flashcard decks extracted from study documents scoped to {userId}."
+    },
+    "/users/{userId}/mindMaps/{mindMapId}": {
+      "schema": { "$ref": "#/entities/MindMap" },
+      "description": "Interactive hierarchical mind maps generated from study documents scoped to {userId}."
+    },
+    "/users/{userId}/examPlans/{planId}": {
+      "schema": { "$ref": "#/entities/ExamPlan" },
+      "description": "Adaptive exam study plans with scheduled daily sessions scoped to {userId}."
+    },
+    "/users/{userId}/studyClasses/{classId}": {
+      "schema": { "$ref": "#/entities/StudyClass" },
+      "description": "Student-defined class folders scoped to {userId}."
+    },
+    "/users/{userId}/studySubjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/StudySubject" },
+      "description": "Student-defined subject folders scoped to {userId}."
+    },
+    "/users/{userId}/studyChapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/StudyChapter" },
+      "description": "Student-defined chapter folders scoped to {userId}."
+    },
+    "/users/{userId}/chapterNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/ChapterNote" },
+      "description": "Multiple structured student chapter notes linked to a StudyDocument and optional folder hierarchy."
+    }
+  }
+}
